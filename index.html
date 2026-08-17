@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Human Circulatory System Explorer - Advanced Pathology Edition</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body class="bg-slate-950 text-white min-h-screen flex flex-col items-center justify-center p-6 font-sans">
+
+  <!-- Header -->
+  <header class="text-center max-w-4xl mb-8">
+    <h1 class="text-4xl font-extrabold mb-2 tracking-wide text-red-500">
+      Human Circulatory System Explorer
+    </h1>
+    <p class="text-slate-400 text-sm">Interactive 3D Heart, Micro-Vessels & Clinical Pathology Simulator</p>
+  </header>
+
+  <!-- Section: Pathology Simulator Control Panel -->
+  <section class="w-full max-w-6xl bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8 shadow-2xl">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+      <div>
+        <h2 class="text-2xl font-bold text-slate-100 flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+          Clinical Pathology Simulator
+        </h2>
+        <p class="text-sm text-slate-400">Select a clinical condition to alter real-time hemodynamics, RBC density, and vascular resistance.</p>
+      </div>
+
+      <!-- Systemic Pathology Buttons -->
+      <div class="flex flex-wrap gap-2">
+        <button onclick="setPathology('normal')" id="path-normal" class="path-btn px-4 py-2 rounded-xl text-xs font-bold transition-all bg-red-600 text-white shadow-lg border border-red-500">
+          Normal State
+        </button>
+        <button onclick="setPathology('hypertension')" id="path-hypertension" class="path-btn px-4 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">
+          Hypertension
+        </button>
+        <button onclick="setPathology('anemia')" id="path-anemia" class="path-btn px-4 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">
+          Anemia
+        </button>
+        <button onclick="setPathology('tachycardia')" id="path-tachycardia" class="path-btn px-4 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700">
+          Tachycardia
+        </button>
+      </div>
+    </div>
+
+    <!-- Pathology Banner Diagnostic Readout -->
+    <div id="pathologyReadout" class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <span class="text-xs uppercase tracking-widest text-slate-500 font-bold">Diagnostic Profile</span>
+        <h3 id="pathTitle" class="text-lg font-bold text-red-400">Normal Physiology</h3>
+        <p id="pathDesc" class="text-xs text-slate-300 mt-1 max-w-2xl">Resting heart rate at ~72 BPM. Arteries maintain normal elasticity and systemic vascular resistance is balanced.</p>
+      </div>
+      <div class="flex gap-4 text-xs font-mono bg-slate-900 px-4 py-2 rounded-lg border border-slate-800">
+        <div>
+          <span class="text-slate-500 block">Est. Pressure</span>
+          <span id="pathPressure" class="text-emerald-400 font-bold text-sm">120/80 mmHg</span>
+        </div>
+        <div>
+          <span class="text-slate-500 block">RBC Count</span>
+          <span id="pathRbc" class="text-emerald-400 font-bold text-sm">5.0 M/µL</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Top Grid: 3D Heart + Hemodynamics & Organ Perfusion Visualizer -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full max-w-6xl mb-8">
+    
+    <!-- Left: 3D Three.js Heart Model -->
+    <div class="flex flex-col items-center bg-slate-900 p-6 rounded-2xl shadow-2xl border border-slate-800 relative">
+      <div class="flex justify-between w-full mb-3 items-center">
+        <h2 class="text-lg font-bold text-slate-200">3D Myocardium Engine</h2>
+        <span class="text-xs text-red-400 bg-red-950/50 border border-red-900 px-3 py-1 rounded-full font-mono">WebGL Active</span>
+      </div>
+      
+      <!-- Three.js Canvas Container -->
+      <div id="webglContainer" class="w-full h-[320px] rounded-xl overflow-hidden bg-slate-950 border border-slate-800 cursor-grab active:cursor-grabbing"></div>
+      <p class="text-xs text-slate-500 mt-3 text-center">Click and drag to rotate the 3D heart model in space.</p>
+    </div>
+
+    <!-- Right: Hemodynamics & Flow Visualizer with Interactive Organ Nodes -->
+    <div class="flex flex-col items-center bg-slate-900 p-6 rounded-2xl shadow-2xl border border-slate-800 relative">
+      
+      <div class="flex justify-between w-full mb-4 items-center">
+        <h2 class="text-lg font-bold text-slate-200">Systemic & Organ Perfusion</h2>
+        
+        <!-- BPM Controller -->
+        <div class="flex items-center gap-2 bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-700">
+          <span class="text-[10px] text-slate-400 uppercase tracking-wider">BPM</span>
+          <span id="bpmDisplay" class="text-red-500 font-mono text-base font-bold">72</span>
+          <input 
+            type="range" id="bpmSlider" min="40" max="180" value="72" 
+            class="accent-red-500 w-24 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <!-- 2D Canvas Container with Positioned Overlay Nodes -->
+      <div class="relative w-full">
+        <canvas id="flowCanvas" width="450" height="320" class="rounded-xl border border-slate-800 bg-slate-950 shadow-inner w-full"></canvas>
+
+        <!-- Interactive Organ Node Overlay Buttons -->
+        <button onclick="selectOrgan('brain')" id="node-brain" class="organ-node absolute top-[18%] left-[43%] -translate-x-1/2 -translate-y-1/2 bg-indigo-900/90 hover:bg-indigo-600 text-indigo-200 border border-indigo-400/50 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg transition-all flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-indigo-400 animate-ping"></span> Brain
+        </button>
+
+        <button onclick="selectOrgan('liver')" id="node-liver" class="organ-node absolute top-[68%] left-[22%] -translate-x-1/2 -translate-y-1/2 bg-amber-900/90 hover:bg-amber-600 text-amber-200 border border-amber-400/50 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg transition-all flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span> Liver
+        </button>
+
+        <button onclick="selectOrgan('kidneys')" id="node-kidneys" class="organ-node absolute top-[68%] left-[78%] -translate-x-1/2 -translate-y-1/2 bg-emerald-900/90 hover:bg-emerald-600 text-emerald-200 border border-emerald-400/50 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg transition-all flex items-center gap-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Kidneys
+        </button>
+      </div>
+
+      <!-- Circuit Switcher -->
+      <div class="flex gap-2 mt-3 w-full justify-center">
+        <button onclick="setCircuit('all')" id="btn-all" class="circuit-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-red-600 text-white shadow-lg">All Circuits</button>
+        <button onclick="setCircuit('pulmonary')" id="btn-pulmonary" class="circuit-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700">Pulmonary Loop</button>
+        <button onclick="setCircuit('systemic')" id="btn-systemic" class="circuit-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700">Systemic Loop</button>
+      </div>
+
+      <!-- Dynamic Organ Inspection Panel with Localized Pathology Controls -->
+      <div id="organTooltip" class="w-full mt-4 bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300">
+        <div class="flex justify-between items-center mb-1">
+          <h4 id="organName" class="font-bold text-sm text-indigo-400">Brain (Cerebral Circulation)</h4>
+          <span id="organFlow" class="font-mono text-[10px] text-slate-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">Flow: ~750 mL/min (15% CO)</span>
+        </div>
+        <p id="organDesc" class="text-slate-400 mb-2 leading-relaxed">
+          Consumes 20% of resting oxygen. Highly sensitive to hypoxia and blood pressure autoregulation.
+        </p>
+        
+        <!-- Systemic Pathology Impact -->
+        <div class="flex justify-between items-center pt-2 border-t border-slate-800/80 text-[11px] mb-2">
+          <span class="text-slate-500 whitespace-nowrap mr-2">Systemic Impact:</span>
+          <span id="organImpact" class="font-semibold text-amber-400 text-right">Normal arterial autoregulation maintaining steady cerebral perfusion.</span>
+        </div>
+
+        <!-- Localized Organ Disease Controls -->
+        <div class="pt-2 border-t border-slate-800/80">
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="text-slate-500 text-[11px]">Localized Disease State:</span>
+            <div id="organDiseaseControls" class="flex gap-1">
+              <!-- Buttons injected dynamically via JavaScript -->
+            </div>
+          </div>
+          <p id="organDiseaseDesc" class="text-[11px] text-red-200 bg-red-950/40 p-2 rounded border border-red-900/50 hidden shadow-inner mt-1.5">
+            <!-- Disease description appears here -->
+          </p>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Micro-Vascular Histology & Visuals -->
+  <section class="w-full max-w-6xl bg-slate-900 border border-slate-800 rounded-2xl p-6 mb-8">
+    <div class="mb-6">
+      <h2 class="text-2xl font-bold text-slate-100 mb-1">Vessel Micro-Circulation & Structure</h2>
+      <p class="text-sm text-slate-400">Real-time simulation of arterial constriction, capillary delivery, and venous return.</p>
+    </div>
+
+    <!-- 3-Column Vessel Visualizer Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      
+      <!-- 1. ARTERY CARD -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col items-center">
+        <div class="flex justify-between w-full mb-2">
+          <span class="text-xs font-bold text-red-400 uppercase tracking-wider">High Pressure</span>
+          <span id="arteryStat" class="text-xs font-mono text-slate-400">~120/80 mmHg</span>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Arteries (Arterioles)</h3>
+        
+        <canvas id="arteryCanvas" width="280" height="140" class="rounded-lg border border-slate-800 mb-3 bg-slate-900/50 w-full"></canvas>
+        
+        <ul class="text-xs text-slate-300 space-y-1.5 w-full">
+          <li class="flex justify-between border-b border-slate-800/80 pb-1">
+            <span class="text-slate-500">Flow Dynamics:</span>
+            <span id="artFlowTag" class="font-semibold text-red-400">Pulsatile & High Velocity</span>
+          </li>
+          <li class="flex justify-between border-b border-slate-800/80 pb-1">
+            <span class="text-slate-500">Tunica Media:</span>
+            <span class="font-semibold text-slate-200">Thick Smooth Muscle</span>
+          </li>
+          <li class="flex justify-between">
+            <span class="text-slate-500">Function:</span>
+            <span class="font-semibold text-slate-200">Distributes Oxygenated blood</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 2. CAPILLARY CARD -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col items-center">
+        <div class="flex justify-between w-full mb-2">
+          <span class="text-xs font-bold text-purple-400 uppercase tracking-wider">Gas Exchange</span>
+          <span id="capStat" class="text-xs font-mono text-slate-400">~20-30 mmHg</span>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Capillary Bed</h3>
+        
+        <canvas id="capillaryCanvas" width="280" height="140" class="rounded-lg border border-slate-800 mb-3 bg-slate-900/50 w-full"></canvas>
+        
+        <ul class="text-xs text-slate-300 space-y-1.5 w-full">
+          <li class="flex justify-between border-b border-slate-800/80 pb-1">
+            <span class="text-slate-500">Flow Dynamics:</span>
+            <span id="capFlowTag" class="font-semibold text-purple-400">Single-File (Ultra-Slow)</span>
+          </li>
+          <li class="flex justify-between border-b border-slate-800/80 pb-1">
+            <span class="text-slate-500">Wall Structure:</span>
+            <span class="font-semibold text-slate-200">Single Endothelial Layer</span>
+          </li>
+          <li class="flex justify-between">
+            <span class="text-slate-500">Function:</span>
+            <span class="font-semibold text-slate-200">Gas & Nutrient Diffusion</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- 3. VEIN CARD -->
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col items-center">
+        <div class="flex justify-between w-full mb-2">
+          <span class="text-xs font-bold text-blue-400 uppercase tracking-wider">Low Pressure</span>
+          <span id="veinStat" class="text-xs font-mono text-slate-400">~2-10 mmHg</span>
+        </div>
+        <h3 class="text-lg font-bold text-white mb-2">Veins (Venules)</h3>
+        
+        <canvas id="veinCanvas" width="280" height="140" class="rounded-lg border border-slate-800 mb-3 bg-slate-900/50 w-full"></canvas>
+        
+        <ul class="text-xs text-slate-300 space-y-1.5 w-full">
+          <li class="flex justify-between border-b border-slate-800/80 pb-1">
+            <span class="text-slate-500">Flow Dynamics:</span>
+            <span id="veinFlowTag" class="font-semibold text-blue-400">Smooth & Low Velocity</span>
+          </li>
+          <li class="flex justify-between border-b border-slate-800/80 pb-1">
+            <span class="text-slate-500">Special Feature:</span>
+            <span class="font-semibold text-slate-200">One-Way Valves (Prevent Backflow)</span>
+          </li>
+          <li class="flex justify-between">
+            <span class="text-slate-500">Function:</span>
+            <span class="font-semibold text-slate-200">Returns Deoxygenated blood</span>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Medical Info Card -->
+  <div class="max-w-6xl w-full bg-slate-900 border border-slate-800 rounded-2xl p-6">
+    <h3 class="text-lg font-bold text-red-400 mb-2" id="infoTitle">Dual-Circuit Propulsion & Vascular Mechanics</h3>
+    <p class="text-slate-300 text-sm leading-relaxed" id="infoText">
+      The heart muscle functions as a dual synchronized pump. Arteries carry high-pressure blood away from the heart, capillary beds allow gas exchange through microscopic vessels, and veins bring low-pressure blood back using physical valves.
+    </p>
+  </div>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // --- GLOBAL PATHOLOGY & APPLICATION STATE ---
+    let currentPathology = 'normal'; // 'normal', 'hypertension', 'anemia', 'tachycardia'
+    let rbcDensityMultiplier = 1.0;
+    let vesselConstriction = 0; // 0 = normal, positive = narrow lumen
+    let selectedOrganKey = 'brain';
+    let activeLocalDisease = 'normal';
+
+    // Global Systemic Pathology Data
+    const pathologyData = {
+      normal: {
+        title: "Normal Physiology",
+        desc: "Resting heart rate at ~72 BPM. Arteries maintain normal elasticity and systemic vascular resistance is balanced.",
+        pressure: "120/80 mmHg",
+        rbc: "5.0 M/µL",
+        bpm: 72,
+        density: 1.0,
+        constriction: 0,
+        artFlow: "Pulsatile & High Velocity",
+        color: "text-emerald-400"
+      },
+      hypertension: {
+        title: "Hypertension (High Blood Pressure)",
+        desc: "Vascular smooth muscle constricts, increasing systemic vascular resistance. Left ventricular workload increases significantly to overcome higher afterload.",
+        pressure: "165/100 mmHg",
+        rbc: "5.2 M/µL",
+        bpm: 88,
+        density: 1.0,
+        constriction: 12,
+        artFlow: "High-Turbulence Flow",
+        color: "text-red-400"
+      },
+      anemia: {
+        title: "Anemia (Reduced Oxygen Carrying Capacity)",
+        desc: "Circulating red blood cell count and hemoglobin levels drop drastically. Blood viscosity drops and heart compensates by slightly increasing cardiac output.",
+        pressure: "110/70 mmHg",
+        rbc: "2.8 M/µL",
+        bpm: 95,
+        density: 0.4,
+        constriction: -4,
+        artFlow: "Low-Viscosity Rapid Flow",
+        color: "text-amber-400"
+      },
+      tachycardia: {
+        title: "Sinus Tachycardia / Arrhythmia",
+        desc: "Rapid heart rate exceeding 130 BPM. Diastolic filling time decreases, reducing stroke volume while significantly raising myocardial oxygen demand.",
+        pressure: "135/88 mmHg",
+        rbc: "4.9 M/µL",
+        bpm: 145,
+        density: 1.0,
+        constriction: 0,
+        artFlow: "Rapid Tachycardic Waves",
+        color: "text-purple-400"
+      }
+    };
+
+    // Global Organ Matrix with Localized Diseases
+    const organData = {
+      brain: {
+        name: "Brain (Cerebral Circulation)",
+        color: "text-indigo-400",
+        flow: "~750 mL/min (15% CO)",
+        desc: "Consumes ~20% of total body oxygen despite accounting for only 2% of body mass. Highly dependent on tight autoregulation between 60-140 mmHg MAP.",
+        impacts: {
+          normal: "Optimal blood-brain barrier oxygenation and perfusion balance.",
+          hypertension: "High arterial pressure increases risk of micro-aneurysms and hemorrhagic vascular events.",
+          anemia: "Decreased arterial oxygen delivery triggers cerebral vasodilation to compensate.",
+          tachycardia: "Slight reduction in diastolic brain perfusion time during peak rates."
+        },
+        localDiseases: {
+          normal: { label: "Healthy State", desc: "" },
+          stroke: { label: "Ischemic Stroke", desc: "A thrombus blocks a cerebral artery, causing acute focal hypoxia, neuronal energy depletion, and rapid tissue necrosis." }
+        }
+      },
+      liver: {
+        name: "Liver (Hepatic Portal System)",
+        color: "text-amber-400",
+        flow: "~1,350 mL/min (25% CO)",
+        desc: "Dual blood supply: receives 75% via Hepatic Portal Vein (nutrient-rich) and 25% via Hepatic Artery (O2-rich). Essential for metabolic clearance.",
+        impacts: {
+          normal: "Balanced venous return and portal capillary sinus perfusion.",
+          hypertension: "Elevated systemic venous pressure can cause hepatic venous congestion.",
+          anemia: "Sinusoidal hypoxia forces increased hepatic artery oxygen extraction.",
+          tachycardia: "Reduced filling time decreases overall portal venous stroke volume."
+        },
+        localDiseases: {
+          normal: { label: "Healthy State", desc: "" },
+          cirrhosis: { label: "Cirrhosis / Fatty Liver", desc: "Fibrotic scarring increases intrahepatic vascular resistance, severely impairing portal flow and causing dangerous portal hypertension." }
+        }
+      },
+      kidneys: {
+        name: "Kidneys (Renal Filtration)",
+        color: "text-emerald-400",
+        flow: "~1,100 mL/min (20% CO)",
+        desc: "Filters ~180 liters of fluid daily through glomerular capillaries to regulate fluid balance, electrolyte concentration, and blood pressure.",
+        impacts: {
+          normal: "Glomerular Filtration Rate (GFR) maintained at stable baseline (~120 mL/min).",
+          hypertension: "Glomerular hyperfiltration damages delicate filtration barriers over time.",
+          anemia: "Renal tissue hypoxia triggers Erythropoietin (EPO) release to boost RBC production.",
+          tachycardia: "Sustained high rates lead to fluctuated renal afferent arteriole pressure."
+        },
+        localDiseases: {
+          normal: { label: "Healthy State", desc: "" },
+          ckd: { label: "Renal Failure", desc: "Progressive nephron destruction drops GFR below 60 mL/min, leading to toxic uremia, electrolyte imbalance, and severe fluid retention." }
+        }
+      }
+    };
+
+    function setPathology(type) {
+      currentPathology = type;
+      const data = pathologyData[type];
+
+      // Update Pathology UI Buttons
+      document.querySelectorAll('.path-btn').forEach(btn => {
+        btn.className = "path-btn px-4 py-2 rounded-xl text-xs font-bold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700 border border-slate-700";
+      });
+      document.getElementById(`path-${type}`).className = "path-btn px-4 py-2 rounded-xl text-xs font-bold transition-all bg-red-600 text-white shadow-lg border border-red-500";
+
+      // Update Diagnostics Banner
+      document.getElementById('pathTitle').innerText = data.title;
+      document.getElementById('pathDesc').innerText = data.desc;
+      
+      const pElem = document.getElementById('pathPressure');
+      pElem.innerText = data.pressure;
+      pElem.className = `font-bold text-sm ${data.color}`;
+
+      const rbcElem = document.getElementById('pathRbc');
+      rbcElem.innerText = data.rbc;
+      rbcElem.className = `font-bold text-sm ${data.color}`;
+
+      // Update Vessel Tags
+      document.getElementById('arteryStat').innerText = data.pressure;
+      document.getElementById('artFlowTag').innerText = data.artFlow;
+
+      // Update BPM Controls
+      bpm = data.bpm;
+      document.getElementById('bpmSlider').value = bpm;
+      document.getElementById('bpmDisplay').innerText = bpm;
+
+      rbcDensityMultiplier = data.density;
+      vesselConstriction = data.constriction;
+
+      // Refresh currently selected organ notes
+      selectOrgan(selectedOrganKey);
+    }
+
+    function selectOrgan(key) {
+      selectedOrganKey = key;
+      const organ = organData[key];
+      activeLocalDisease = 'normal'; // Reset to normal when switching organ view
+
+      // Update node button highlights
+      document.querySelectorAll('.organ-node').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-white', 'scale-105');
+      });
+      const activeBtn = document.getElementById(`node-${key}`);
+      if(activeBtn) activeBtn.classList.add('ring-2', 'ring-white', 'scale-105');
+
+      // Update inspection panel
+      document.getElementById('organName').innerText = organ.name;
+      document.getElementById('organName').className = `font-bold text-sm ${organ.color}`;
+      document.getElementById('organFlow').innerText = `Flow: ${organ.flow}`;
+      document.getElementById('organDesc').innerText = organ.desc;
+      
+      // Render impact based on current selected pathology
+      const impactText = organ.impacts[currentPathology] || organ.impacts.normal;
+      document.getElementById('organImpact').innerText = impactText;
+
+      // Render localized disease buttons
+      const controlsContainer = document.getElementById('organDiseaseControls');
+      controlsContainer.innerHTML = '';
+      
+      Object.keys(organ.localDiseases).forEach(diseaseKey => {
+        const btn = document.createElement('button');
+        btn.innerText = organ.localDiseases[diseaseKey].label;
+        btn.onclick = () => setLocalDisease(key, diseaseKey);
+        btn.id = `disease-btn-${diseaseKey}`;
+        controlsContainer.appendChild(btn);
+      });
+
+      setLocalDisease(key, 'normal');
+    }
+
+    function setLocalDisease(organKey, diseaseKey) {
+      activeLocalDisease = diseaseKey;
+      const disease = organData[organKey].localDiseases[diseaseKey];
+
+      // Update button styling
+      document.querySelectorAll('#organDiseaseControls button').forEach(btn => {
+        btn.className = "text-[10px] px-2 py-0.5 rounded transition-all bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700";
+      });
+      
+      const activeBtn = document.getElementById(`disease-btn-${diseaseKey}`);
+      if(activeBtn) {
+        if(diseaseKey === 'normal') {
+           activeBtn.className = "text-[10px] px-2 py-0.5 rounded transition-all bg-emerald-600/80 text-white shadow";
+        } else {
+           activeBtn.className = "text-[10px] px-2 py-0.5 rounded transition-all bg-red-600 text-white shadow font-bold";
+        }
+      }
+
+      // Show/Hide description box
+      const descBox = document.getElementById('organDiseaseDesc');
+      if(diseaseKey === 'normal') {
+        descBox.classList.add('hidden');
+      } else {
+        descBox.classList.remove('hidden');
+        descBox.innerHTML = `<strong>${disease.label} detected:</strong> ${disease.desc}`;
+      }
+    }
+
+
+    // --- 1. THREE.JS 3D HEART SETUP ---
+    const container = document.getElementById('webglContainer');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambientLight);
+    const pointLight = new THREE.PointLight(0xff4444, 2, 50);
+    pointLight.position.set(10, 10, 10);
+    scene.add(pointLight);
+
+    // Procedural 3D Heart Shape Geometry
+    const x = 0, y = 0;
+    const heartShape = new THREE.Shape();
+    heartShape.moveTo(x + 5, y + 5);
+    heartShape.bezierCurveTo(x + 5, y + 5, x + 4, y, x, y);
+    heartShape.bezierCurveTo(x - 6, y, x - 6, y + 7, x - 6, y + 7);
+    heartShape.bezierCurveTo(x - 6, y + 11, x - 3, y + 15.4, x + 5, y + 19);
+    heartShape.bezierCurveTo(x + 13, y + 15.4, x + 16, y + 11, x + 16, y + 7);
+    heartShape.bezierCurveTo(x + 16, y + 7, x + 16, y, x + 10, y);
+    heartShape.bezierCurveTo(x + 7, y, x + 5, y + 5, x + 5, y + 5);
+
+    const extrudeSettings = { depth: 4, bevelEnabled: true, bevelSegments: 3, steps: 2, bevelSize: 1.5, bevelThickness: 1.5 };
+    const heartGeometry = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+    heartGeometry.center();
+
+    const heartMaterial = new THREE.MeshStandardMaterial({ 
+      color: 0xdc2626, 
+      roughness: 0.3, 
+      metalness: 0.2,
+      emissive: 0x450a0a 
+    });
+    const heartMesh = new THREE.Mesh(heartGeometry, heartMaterial);
+    heartMesh.scale.set(0.2, 0.2, 0.2);
+    scene.add(heartMesh);
+
+    camera.position.z = 8;
+
+    // Mouse rotation interaction
+    let isDragging = false;
+    let previousMousePosition = { x: 0, y: 0 };
+
+    container.addEventListener('mousedown', (e) => { isDragging = true; previousMousePosition = { x: e.clientX, y: e.clientY }; });
+    container.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const deltaX = e.clientX - previousMousePosition.x;
+      const deltaY = e.clientY - previousMousePosition.y;
+      heartMesh.rotation.y += deltaX * 0.01;
+      heartMesh.rotation.x += deltaY * 0.01;
+      previousMousePosition = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+
+    // --- 2. 2D SCHEMATIC CANVAS SETUP ---
+    const canvas = document.getElementById('flowCanvas');
+    const ctx = canvas.getContext('2d');
+    const bpmSlider = document.getElementById('bpmSlider');
+    const bpmDisplay = document.getElementById('bpmDisplay');
+    
+    let bpm = 72;
+    let activeCircuit = 'all';
+
+    const particles = Array.from({ length: 40 }, (_, i) => ({
+      progress: (i / 40),
+      speed: 0.003,
+      circuit: i % 2 === 0 ? 'pulmonary' : 'systemic'
+    }));
+
+    bpmSlider.addEventListener('input', (e) => {
+      bpm = Number(e.target.value);
+      bpmDisplay.innerText = bpm;
+    });
+
+    function setCircuit(circuit) {
+      activeCircuit = circuit;
+      document.querySelectorAll('.circuit-btn').forEach(btn => {
+        btn.className = "circuit-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-slate-800 text-slate-400 hover:bg-slate-700";
+      });
+      document.getElementById(`btn-${circuit}`).className = "circuit-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-all bg-red-600 text-white shadow-lg";
+
+      const title = document.getElementById('infoTitle');
+      const text = document.getElementById('infoText');
+
+      if(circuit === 'pulmonary') {
+        title.innerText = "Pulmonary Circuit (Right Ventricle ➔ Lungs ➔ Left Atrium)";
+        text.innerHTML = "Deoxygenated blood is pumped through pulmonary arteries into alveolar capillaries. Carbon dioxide diffuses out and oxygen binds to hemoglobin before returning to the heart.";
+      } else if(circuit === 'systemic') {
+        title.innerText = "Systemic Circuit (Left Ventricle ➔ Aorta ➔ Body Tissues)";
+        text.innerHTML = "Oxygenated blood exits the left ventricle under high pressure (120 mmHg systolic) to perfuse systemic organ beds, delivering nutrients and absorbing metabolic waste.";
+      } else {
+        title.innerText = "Dual-Circuit Propulsion & Vascular Mechanics";
+        text.innerHTML = "The heart muscle functions as a dual synchronized pump. Arteries carry high-pressure blood away from the heart, capillary beds allow gas exchange through microscopic vessels, and veins bring low-pressure blood back using physical valves.";
+      }
+    }
+
+
+    // --- 3. VESSEL MICRO-CIRCULATION ANIMATIONS ---
+    const arteryCanvas = document.getElementById('arteryCanvas');
+    const actx = arteryCanvas.getContext('2d');
+    const capillaryCanvas = document.getElementById('capillaryCanvas');
+    const cctx = capillaryCanvas.getContext('2d');
+    const veinCanvas = document.getElementById('veinCanvas');
+    const vctx = veinCanvas.getContext('2d');
+
+    const arteryCells = Array.from({ length: 10 }, (_, i) => ({ x: i * 30, y: 70 }));
+    const capillaryCells = Array.from({ length: 8 }, (_, i) => ({ x: i * 35, y: 70 }));
+    const veinCells = Array.from({ length: 8 }, (_, i) => ({ x: i * 35, y: 70 }));
+
+    function drawVesselAnimations() {
+      const pulseRate = (bpm / 60);
+
+      // --- ARTERY ANIMATION ---
+      actx.fillStyle = '#0f172a';
+      actx.fillRect(0, 0, arteryCanvas.width, arteryCanvas.height);
+
+      const pulseExpand = Math.sin(Date.now() * pulseRate * 0.01) * (currentPathology === 'hypertension' ? 1.5 : 3);
+      const c = vesselConstriction;
+
+      actx.fillStyle = '#991b1b';
+      actx.fillRect(0, (20 + c) - pulseExpand/2, 280, 20);
+      actx.fillRect(0, (100 - c) + pulseExpand/2, 280, 20);
+
+      actx.fillStyle = '#ef4444';
+      actx.fillRect(0, (40 + c) - pulseExpand/2, 280, 4);
+      actx.fillRect(0, (96 - c) + pulseExpand/2, 280, 4);
+
+      arteryCells.forEach((cell, idx) => {
+        if (currentPathology === 'anemia' && idx % 2 === 0) return;
+
+        cell.x += (3 + (pulseExpand > 0 ? 2 : 0)) * (bpm / 72);
+        if (cell.x > 280) cell.x = -10;
+
+        actx.fillStyle = '#dc2626';
+        actx.beginPath();
+        actx.ellipse(cell.x, cell.y, 10, 6, 0, 0, Math.PI * 2);
+        actx.fill();
+      });
+
+      // --- CAPILLARY ANIMATION ---
+      cctx.fillStyle = '#0f172a';
+      cctx.fillRect(0, 0, capillaryCanvas.width, capillaryCanvas.height);
+
+      cctx.strokeStyle = '#64748b';
+      cctx.lineWidth = 2;
+      cctx.beginPath();
+      cctx.moveTo(0, 50); cctx.lineTo(280, 50);
+      cctx.moveTo(0, 90); cctx.lineTo(280, 90);
+      cctx.stroke();
+
+      cctx.fillStyle = 'rgba(59, 130, 246, 0.4)';
+      cctx.fillRect(120, 10, 40, 30);
+      cctx.fillRect(120, 100, 40, 30);
+
+      capillaryCells.forEach((cell, idx) => {
+        if (currentPathology === 'anemia' && idx % 2 === 0) return;
+
+        cell.x += 0.8 * (bpm / 72);
+        if (cell.x > 280) cell.x = -15;
+
+        const colorRatio = cell.x / 280;
+        const r = Math.floor(239 * (1 - colorRatio) + 59 * colorRatio);
+        const b = Math.floor(68 * (1 - colorRatio) + 246 * colorRatio);
+
+        cctx.fillStyle = `rgb(${r}, 100, ${b})`;
+        cctx.beginPath();
+        cctx.arc(cell.x, cell.y, 7, 0, Math.PI * 2);
+        cctx.fill();
+      });
+
+      // --- VEIN ANIMATION ---
+      vctx.fillStyle = '#0f172a';
+      vctx.fillRect(0, 0, veinCanvas.width, veinCanvas.height);
+
+      vctx.fillStyle = '#1e3a8a';
+      vctx.fillRect(0, 30, 280, 8);
+      vctx.fillRect(0, 102, 280, 8);
+
+      const valveAngle = Math.sin(Date.now() * 0.005 * (bpm / 72)) * 0.1;
+      vctx.strokeStyle = '#60a5fa';
+      vctx.lineWidth = 4;
+      
+      vctx.beginPath();
+      vctx.moveTo(140, 38);
+      vctx.lineTo(165 + valveAngle * 20, 65);
+      vctx.stroke();
+
+      vctx.beginPath();
+      vctx.moveTo(140, 102);
+      vctx.lineTo(165 + valveAngle * 20, 75);
+      vctx.stroke();
+
+      veinCells.forEach((cell, idx) => {
+        if (currentPathology === 'anemia' && idx % 2 === 0) return;
+
+        cell.x += 1.5 * (bpm / 72);
+        if (cell.x > 280) cell.x = -10;
+
+        vctx.fillStyle = '#2563eb';
+        vctx.beginPath();
+        vctx.ellipse(cell.x, cell.y, 9, 6, 0, 0, Math.PI * 2);
+        vctx.fill();
+      });
+    }
+
+
+    // --- 4. UNIFIED ANIMATION LOOP ---
+    let clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // 3D Heart Rotation & Beating
+      let elapsedTime = clock.getElapsedTime();
+      let beatFactor = 1 + Math.sin(elapsedTime * (bpm / 60) * Math.PI * 2) * 0.09;
+      heartMesh.scale.set(0.2 * beatFactor, 0.2 * beatFactor, 0.2 * beatFactor);
+      if (!isDragging) {
+        heartMesh.rotation.y += 0.005;
+      }
+      renderer.render(scene, camera);
+
+      // 2D Schematic Flow Render
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Pulmonary Loop
+      if (activeCircuit === 'all' || activeCircuit === 'pulmonary') {
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(225, 90, 110, 45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#3b82f6';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('LUNGS', 225, 35);
+      }
+
+      // Systemic Loop
+      if (activeCircuit === 'all' || activeCircuit === 'systemic') {
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
+        ctx.beginPath();
+        ctx.ellipse(225, 230, 130, 65, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SYSTEMIC TISSUES', 225, 310);
+      }
+
+      // Center Heart Icon on 2D canvas
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(225, 160, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillText('HEART', 225, 164);
+
+      // Flow Particles
+      particles.forEach((p, idx) => {
+        if (activeCircuit !== 'all' && p.circuit !== activeCircuit) return;
+        if (currentPathology === 'anemia' && idx % 2 === 0) return;
+
+        p.progress = (p.progress + p.speed * (bpm / 60)) % 1;
+        const angle = p.progress * Math.PI * 2;
+        let xPos, yPos;
+
+        if (p.circuit === 'pulmonary') {
+          xPos = 225 + Math.cos(angle) * 110;
+          yPos = 90 + Math.sin(angle) * 45;
+          ctx.fillStyle = angle > Math.PI ? '#ef4444' : '#3b82f6';
+        } else {
+          xPos = 225 + Math.cos(angle) * 130;
+          yPos = 230 + Math.sin(angle) * 65;
+          ctx.fillStyle = angle < Math.PI ? '#ef4444' : '#3b82f6';
+        }
+
+        ctx.beginPath();
+        ctx.arc(xPos, yPos, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Render Micro-Vessel Visual Animations
+      drawVesselAnimations();
+    }
+
+    // Initialize Default State
+    selectOrgan('brain');
+    animate();
+  </script>
+</body>
+</html>
